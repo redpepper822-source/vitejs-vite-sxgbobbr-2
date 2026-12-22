@@ -31,6 +31,7 @@ interface RoomHistory {
   name: string;
   role: 'leader' | 'member';
   lastAccessed: string;
+  order?: number;
 }
 
 // -------------------------------------------------------------
@@ -201,12 +202,45 @@ export default function App() {
       const data = snapshot.val();
       if (data) {
         const historyArray = Object.values(data) as RoomHistory[];
-        historyArray.sort((a, b) => new Date(b.lastAccessed).getTime() - new Date(a.lastAccessed).getTime());
+        historyArray.sort((a, b) => {
+          const orderA = typeof a.order === 'number' ? a.order : Number.MAX_SAFE_INTEGER;
+          const orderB = typeof b.order === 'number' ? b.order : Number.MAX_SAFE_INTEGER;
+          if (orderA !== orderB) return orderA - orderB;
+          return new Date(b.lastAccessed).getTime() - new Date(a.lastAccessed).getTime();
+        });
         setRecentRooms(historyArray);
       } else {
         setRecentRooms([]);
       }
     });
+  };
+
+  const persistRoomOrder = async (nextRooms: RoomHistory[]) => {
+    setRecentRooms(nextRooms);
+    if (!user) return;
+    await Promise.all(
+      nextRooms.map((room, idx) =>
+        set(ref(db, `users/${user.uid}/history/${room.code}/order`), idx)
+      )
+    );
+  };
+
+  const handleMoveRoom = async (index: number, direction: -1 | 1) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= recentRooms.length) return;
+    const nextRooms = [...recentRooms];
+    const [moved] = nextRooms.splice(index, 1);
+    nextRooms.splice(targetIndex, 0, moved);
+    await persistRoomOrder(nextRooms);
+  };
+
+  const handleDeleteRoomHistory = async (code: string, name: string) => {
+    if (!user) return;
+    if (!window.confirm(`'${name}' 방을 내 목록에서 삭제하시겠습니까?`)) return;
+    const nextRooms = recentRooms.filter((r) => r.code !== code);
+    await remove(ref(db, `users/${user.uid}/history/${code}`));
+    await persistRoomOrder(nextRooms);
+    if (roomCode === code) setRoomCode('');
   };
 
   const loadUserProfile = (uid: string) => {
@@ -472,7 +506,13 @@ export default function App() {
       lastResetDate: mondayDate,
     });
 
-    await set(ref(db, `users/${user.uid}/history/${code}`), { code, name: roomName, role: 'leader', lastAccessed: new Date().toISOString() });
+    await set(ref(db, `users/${user.uid}/history/${code}`), {
+      code,
+      name: roomName,
+      role: 'leader',
+      lastAccessed: new Date().toISOString(),
+      order: recentRooms.length,
+    });
 
     setCurrentView('admin_dash');
   };
@@ -483,7 +523,13 @@ export default function App() {
     const snap = await get(ref(db, `rooms/${input}`));
     if (snap.exists()) {
       setRoomName(snap.val().name);
-      await set(ref(db, `users/${user.uid}/history/${input}`), { code: input, name: snap.val().name, role: 'member', lastAccessed: new Date().toISOString() });
+      await set(ref(db, `users/${user.uid}/history/${input}`), {
+        code: input,
+        name: snap.val().name,
+        role: 'member',
+        lastAccessed: new Date().toISOString(),
+        order: recentRooms.length,
+      });
       setRoomCode(input);
       setCurrentView('member_dash');
     } else {
@@ -723,7 +769,7 @@ export default function App() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {recentRooms.map((room, idx) => (
                   <div
-                    key={idx}
+                    key={room.code}
                     onClick={() => {
                       setRoomCode(room.code);
                       setCurrentView(room.role === 'leader' ? 'admin_dash' : 'member_dash');
@@ -731,15 +777,63 @@ export default function App() {
                     className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm cursor-pointer hover:shadow-md transition flex flex-col justify-between h-48 group"
                   >
                     <div>
-                      <div className="flex justify-between items-start mb-3">
-                        <span className={`text-[10px] font-black px-2.5 py-1 rounded-md ${room.role === 'leader' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
-                          {room.role === 'leader' ? '리더 권한' : '단원 권한'}
-                        </span>
-                        <span className="text-xs font-mono font-bold text-slate-400">🎫 {room.code}</span>
+                      <div className="flex justify-between items-start gap-2 mb-3">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={`text-[10px] font-black px-2.5 py-1 rounded-md ${room.role === 'leader' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
+                            {room.role === 'leader' ? '리더 권한' : '단원 권한'}
+                          </span>
+                          <span className="text-xs font-mono font-bold text-slate-400">🎫 {room.code}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteRoomHistory(room.code, room.name);
+                          }}
+                          className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-500 hover:text-red-600 font-black text-base flex items-center justify-center transition"
+                          aria-label={`${room.name} 삭제`}
+                        >
+                          ×
+                        </button>
                       </div>
-                      <h3 className="text-xl font-black text-slate-800 group-hover:text-indigo-600 transition">{room.name}</h3>
+                      <h3 className="text-xl font-black text-slate-800 group-hover:text-indigo-600 transition truncate">{room.name}</h3>
                     </div>
-                    <div className="text-[11px] font-bold text-slate-400 bg-slate-50 p-2 rounded-lg text-center">해당 방 대시보드로 이동 ➔</div>
+
+                    <div className="flex items-center gap-2 pt-2">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMoveRoom(idx, -1);
+                        }}
+                        className="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black disabled:opacity-30"
+                      >
+                        ▲
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === recentRooms.length - 1}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMoveRoom(idx, 1);
+                        }}
+                        className="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black disabled:opacity-30"
+                      >
+                        ▼
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setRoomCode(room.code);
+                          setCurrentView(room.role === 'leader' ? 'admin_dash' : 'member_dash');
+                        }}
+                        className="flex-1 text-xs font-black text-white bg-indigo-600 hover:bg-indigo-700 py-2 px-3 rounded-lg text-center shadow-sm transition"
+                      >
+                        해당 방 대시보드로 이동 ➔
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -802,12 +896,12 @@ export default function App() {
                       ))}
                     </select>
                     <button
-  type="button"
-  onClick={handleAddVolunteerPart}
-  className="flex-shrink-0 whitespace-nowrap px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-sm"
->
-  + 추가하기
-</button>
+                      type="button"
+                      onClick={handleAddVolunteerPart}
+                      className="flex-shrink-0 whitespace-nowrap px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-sm"
+                    >
+                      + 추가하기
+                    </button>
                   </div>
                   <div className="flex flex-wrap gap-2 pt-2">
                     {roomVolunteers.map((v) => (
@@ -890,12 +984,12 @@ export default function App() {
 
               {adminTab === 'songs' ? (
                 <div className="space-y-6">
-                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                    <div>
+                  <div className="flex flex-col items-center text-center gap-4">
+                    <div className="w-full">
                       <h3 className="text-xl font-black text-slate-900">📝 콘티 곡 상세 에디터</h3>
-                      <p className="text-xs text-slate-500 mt-1">입력 완료 시(화면 터치) 실시간으로 단원들 화면에 동기화됩니다.</p>
+                      <p className="text-xs text-slate-500 mt-1 text-center">입력 완료 시(화면 터치) 실시간으로 단원들 화면에 동기화됩니다.</p>
                     </div>
-                    <button onClick={handleAddSong} className="px-5 py-3 bg-indigo-600 text-white rounded-xl shadow-md hover:bg-indigo-700 transition flex items-center space-x-1">
+                    <button type="button" onClick={handleAddSong} className="px-5 py-3 bg-indigo-600 text-white rounded-xl shadow-md hover:bg-indigo-700 transition flex items-center space-x-1">
                       <span className="text-sm font-black">+ 🎵 새로운 곡 추가</span>
                     </button>
                   </div>
@@ -1019,13 +1113,13 @@ export default function App() {
                   </p>
                 </div>
                 {user?.uid && (
-<button
-  type="button"
-  onClick={() => setCurrentView('admin_dash')}
-  className="inline-flex items-center justify-center px-4 py-2.5 bg-white hover:bg-gray-100 text-gray-900 border-2 border-indigo-900 rounded-lg text-xs font-black shadow-md self-start whitespace-nowrap transition"
->
-  👑 인도자 에디터로 돌아가기
-</button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentView('admin_dash')}
+                    className="inline-flex items-center justify-center px-4 py-2.5 bg-white hover:bg-gray-100 text-gray-900 border-2 border-indigo-900 rounded-lg text-xs font-black shadow-md self-start whitespace-nowrap transition"
+                  >
+                    👑 인도자 에디터로 돌아가기
+                  </button>
                 )}
               </div>
 
