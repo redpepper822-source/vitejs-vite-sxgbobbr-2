@@ -874,7 +874,7 @@ export default function App() {
                   onClick={() => setAdminTab('volunteers')}
                   className={`py-3 px-2 rounded-xl text-[11px] md:text-xs font-black transition text-center truncate ${adminTab === 'volunteers' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-600 hover:text-slate-900'}`}
                 >
-                  🙋‍♂️ 봉사자 명단
+                  🙋‍♂️ 봉사자
                 </button>
                 <button
                   onClick={() => setAdminTab('note')}
@@ -889,7 +889,7 @@ export default function App() {
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
                       <h3 className="text-xl font-black text-slate-900">📝 콘티 곡 상세 에디터</h3>
-                      <p className="text-xs text-slate-500 mt-1">입력 완료 시(화면 터치) 실시간으로 단원들 화면에 ⚡ 동기화됩니다.</p>
+                      <p className="text-xs text-slate-500 mt-1">입력 완료 시(화면 터치) 실시간으로 단원들 화면에 동기화됩니다.</p>
                     </div>
                     <button onClick={handleAddSong} className="px-5 py-3 bg-indigo-600 text-white rounded-xl shadow-md hover:bg-indigo-700 transition flex items-center space-x-1">
                       <span className="text-sm font-black">+ 🎵 새로운 곡 추가</span>
@@ -925,7 +925,7 @@ export default function App() {
                           </div>
 
                           <div>
-                            <label className="text-[10px] font-bold text-slate-400 block mb-1">📄 악보 이미지 (스마트폰 갤러리에서 가져오기)</label>
+                            <label className="text-[10px] font-bold text-slate-400 block mb-1">📄 악보 이미지 <br />(스마트폰 갤러리에서 가져오기)</label>
                             <div className="flex items-center space-x-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
                               <input
                                 type="file"
@@ -977,7 +977,7 @@ export default function App() {
                       <DBInput
                         value={scripture}
                         onSave={(val: string) => saveToDB(songs, roomVolunteers, val, meditation)}
-                        placeholder="예: 시편 100:1-5"
+                        placeholder="예: 디모데후서 1:7"
                         className="w-full p-4 bg-slate-50 border rounded-xl text-sm font-bold"
                       />
                     </div>
@@ -998,7 +998,7 @@ export default function App() {
               <div className="pt-8 border-t border-slate-200">
                 <button onClick={() => setCurrentView('member_dash')} className="w-full py-5 bg-slate-100 text-slate-700 rounded-2xl shadow-sm border border-slate-200 hover:bg-slate-200 transition flex flex-col items-center">
                   <span className="text-base font-black">🙉 단원 앱 화면 미리보기</span>
-                  <span className="text-[11px] font-bold text-slate-500">단원들의 기기에서 어떻게 보이는지 직접 확인합니다</span>
+                  <span className="text-[8px] font-bold text-slate-500">단원들의 기기에서 어떻게 보이는지 직접 확인합니다</span>
                 </button>
               </div>
             </div>
@@ -1015,9 +1015,13 @@ export default function App() {
                   </p>
                 </div>
                 {user?.uid && (
-                  <button onClick={() => setCurrentView('admin_dash')} className="px-4 py-2 bg-white/20 hover:bg-white/30 text-white rounded-xl text-xs font-bold self-start transition">
-                    👑 인도자 에디터로 돌아가기
-                  </button>
+<button
+  type="button"
+  onClick={() => setCurrentView('admin_dash')}
+  className="inline-flex items-center justify-center px-4 py-2.5 bg-white hover:bg-gray-100 text-gray-900 border-2 border-indigo-900 rounded-lg text-xs font-black shadow-md self-start whitespace-nowrap transition"
+>
+  👑 인도자 에디터로 돌아가기
+</button>
                 )}
               </div>
 
