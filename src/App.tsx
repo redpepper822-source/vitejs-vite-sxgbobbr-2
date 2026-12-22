@@ -733,7 +733,7 @@ export default function App() {
                     <div>
                       <div className="flex justify-between items-start mb-3">
                         <span className={`text-[10px] font-black px-2.5 py-1 rounded-md ${room.role === 'leader' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
-                          {room.role === 'leader' ? '👑 리더 권한' : '🧑‍🎤 단원 권한'}
+                          {room.role === 'leader' ? '리더 권한' : '단원 권한'}
                         </span>
                         <span className="text-xs font-mono font-bold text-slate-400">🎫 {room.code}</span>
                       </div>
@@ -801,9 +801,13 @@ export default function App() {
                         </option>
                       ))}
                     </select>
-                    <button type="button" onClick={handleAddVolunteerPart} className="px-4 py-3 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800">
-                      + 추가하기
-                    </button>
+                    <button
+  type="button"
+  onClick={handleAddVolunteerPart}
+  className="flex-shrink-0 whitespace-nowrap px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-sm"
+>
+  + 추가하기
+</button>
                   </div>
                   <div className="flex flex-wrap gap-2 pt-2">
                     {roomVolunteers.map((v) => (
